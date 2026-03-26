@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS CSAT Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F2F4F7;--surface:#fff;--surface-2:#F8F9FB;--border:#E4E7EC;--border-light:#F0F2F5;
+  --text-primary:#111827;--text-secondary:#6B7280;--text-tertiary:#9CA3AF;
+  --accent:#2563EB;--accent-light:#EFF6FF;--accent-mid:#DBEAFE;
+  --green:#059669;--green-light:#ECFDF5;--yellow:#D97706;--yellow-light:#FFFBEB;
+  --red:#DC2626;--red-light:#FEF2F2;
+  --sidebar-w:220px;--header-h:56px;--radius:10px;
+  --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.04)
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text-primary);min-height:100vh;display:flex;font-size:14px}
+
+/* SIDEBAR */
+.sidebar{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100}
+.sidebar-logo{padding:18px 20px 16px;border-bottom:1px solid var(--border-light)}
+.logo-title{font-size:13px;font-weight:600}
+.logo-sub{font-size:11px;color:var(--text-tertiary);margin-top:2px;letter-spacing:.04em;text-transform:uppercase}
+.sidebar-section{padding:16px 12px 8px}
+.sidebar-section-label{font-size:10px;font-weight:600;color:var(--text-tertiary);letter-spacing:.08em;text-transform:uppercase;padding:0 8px;margin-bottom:4px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s;color:var(--text-secondary);font-size:13.5px;user-select:none}
+.nav-item:hover{background:var(--bg);color:var(--text-primary)}
+.nav-item.active{background:var(--accent-light);color:var(--accent);font-weight:500}
+.nav-item .nav-icon{font-size:15px;width:18px;text-align:center}
+.sidebar-footer{margin-top:auto;padding:12px;border-top:1px solid var(--border-light)}
+.period-badge{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11.5px;color:var(--text-secondary)}
+.period-badge strong{color:var(--text-primary);display:block;font-size:12.5px}
+
+/* MAIN */
+.main{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{height:var(--header-h);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:50}
+.page-title{font-size:15px;font-weight:600}
+.page-sub{font-size:12px;color:var(--text-tertiary)}
+.toggle-group{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:3px;gap:2px}
+.toggle-btn{padding:4px 12px;border-radius:5px;font-size:12.5px;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--text-secondary);transition:all .15s;font-family:inherit}
+.toggle-btn.active{background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow)}
+.content{padding:24px;flex:1}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:14px;margin-bottom:24px}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.kpi-label{font-size:11px;font-weight:600;color:var(--text-tertiary);letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px}
+.kpi-value{font-size:28px;font-weight:600;line-height:1;font-family:'DM Mono',monospace}
+.kpi-value.green{color:var(--green)}.kpi-value.yellow{color:var(--yellow)}.kpi-value.red{color:var(--red)}.kpi-value.blue{color:var(--accent)}
+.kpi-sub{font-size:11.5px;color:var(--text-tertiary);margin-top:4px}
+
+/* CARDS */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-header{padding:14px 18px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:13px;font-weight:600}
+.card-sub{font-size:11.5px;color:var(--text-tertiary);margin-top:1px}
+.card-body{padding:16px 18px}
+.chart-container{position:relative;padding:16px 18px}
+
+/* TABLE */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{padding:9px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--text-tertiary);letter-spacing:.06em;text-transform:uppercase;background:var(--surface-2);border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none}
+thead th:hover{color:var(--text-secondary)}
+thead th.sorted{color:var(--accent)}
+tbody tr{border-bottom:1px solid var(--border-light);transition:background .1s}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr:last-child{border-bottom:none}
+td{padding:9px 12px;white-space:nowrap}
+td.mono{font-family:'DM Mono',monospace;font-size:12.5px}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:500}
+.badge.green{background:var(--green-light);color:var(--green)}
+.badge.yellow{background:var(--yellow-light);color:var(--yellow)}
+.badge.red{background:var(--red-light);color:var(--red)}
+.badge.blue{background:var(--accent-light);color:var(--accent)}
+.tidio-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:600}
+.tidio-pill.on{background:var(--green-light);color:var(--green)}
+.tidio-pill.near{background:var(--yellow-light);color:var(--yellow)}
+.tidio-pill.risk{background:var(--red-light);color:var(--red)}
+.tidio-pill.none{background:var(--bg);color:var(--text-tertiary);border:1px solid var(--border)}
+
+/* BAR */
+.bar-wrap{display:flex;align-items:center;gap:8px}
+.bar{flex:1;height:5px;background:var(--border);border-radius:99px;overflow:hidden;min-width:60px}
+.bar-fill{height:100%;border-radius:99px}
+.bar-fill.green{background:var(--green)}.bar-fill.yellow{background:var(--yellow)}.bar-fill.red{background:var(--red)}
+.bar-val{font-family:'DM Mono',monospace;font-size:12px;color:var(--text-secondary);min-width:42px;text-align:right}
+
+/* TABLE TOOLBAR */
+.table-toolbar{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border-light);background:var(--surface-2)}
+.search-wrap{position:relative;flex:1;max-width:280px}
+.search-wrap input{width:100%;padding:6px 10px 6px 30px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:inherit;outline:none;background:var(--surface);transition:border .15s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary);pointer-events:none}
+.filter-select{padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:12.5px;font-family:inherit;color:var(--text-secondary);background:var(--surface);outline:none;cursor:pointer}
+.table-count{font-size:12px;color:var(--text-tertiary);margin-left:auto}
+
+/* INLINE HEADER FILTERS */
+.thead-sort th{cursor:pointer;user-select:none}
+.thead-filters th{padding:4px 6px;background:var(--surface-2);border-bottom:2px solid var(--border)}
+.hf-input{width:100%;padding:4px 7px;border:1px solid var(--border);border-radius:5px;font-size:11.5px;font-family:inherit;outline:none;background:var(--surface);color:var(--text-primary);min-width:100px}
+.hf-input:focus{border-color:var(--accent)}
+.hf-select{width:100%;padding:4px 4px;border:1px solid var(--border);border-radius:5px;font-size:11.5px;font-family:inherit;color:var(--text-secondary);background:var(--surface);outline:none;cursor:pointer;min-width:80px}
+.hf-select:focus,.hf-select.active-filter{border-color:var(--accent);color:var(--accent);background:var(--accent-light)}
+
+/* MANAGE AGENTS MODAL */
+.modal-agent-row{display:flex;align-items:center;gap:12px;padding:10px 22px;border-bottom:1px solid var(--border-light);transition:background .1s}
+.modal-agent-row:hover{background:var(--surface-2)}
+.modal-agent-excluded{background:var(--bg);opacity:.85}
+.modal-toggle{width:38px;height:22px;border-radius:99px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.modal-toggle.on{background:var(--green)}
+.modal-toggle.off{background:#D1D5DB}
+.modal-toggle-knob{width:16px;height:16px;border-radius:50%;background:#fff;position:absolute;top:3px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.modal-toggle.on .modal-toggle-knob{left:19px}
+.modal-toggle.off .modal-toggle-knob{left:3px}
+
+/* AGENT DETAIL */
+.agent-selector-bar{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.agent-select-wrap{position:relative}
+.agent-select{padding:8px 32px 8px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;font-weight:500;color:var(--text-primary);background:var(--surface);outline:none;cursor:pointer;min-width:240px;appearance:none}
+.agent-select:focus{border-color:var(--accent)}
+.agent-select-wrap::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text-tertiary);pointer-events:none;font-size:12px}
+.score-header{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+.score-hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 22px;box-shadow:var(--shadow)}
+.score-hero-label{font-size:11px;font-weight:600;color:var(--text-tertiary);letter-spacing:.07em;text-transform:uppercase;margin-bottom:10px}
+.score-hero-val{font-size:36px;font-weight:600;font-family:'DM Mono',monospace;line-height:1}
+.score-hero-val.green{color:var(--green)}.score-hero-val.yellow{color:var(--yellow)}.score-hero-val.red{color:var(--red)}
+.score-hero-sub{font-size:12px;color:var(--text-tertiary);margin-top:6px}
+
+/* CSAT TABLES */
+.csat-tables-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.csat-box{background:var(--surface);border:2px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.csat-box-hdr{background:var(--surface-2);padding:11px 16px;border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.csat-box-title{font-size:13px;font-weight:700}
+.csat-box table{font-size:13px}
+.csat-box thead th{background:var(--surface-2);font-size:11px;padding:8px 12px;border-bottom:1px solid var(--border);cursor:default}
+.csat-box tbody td{padding:8px 12px;border-bottom:1px solid var(--border-light)}
+.csat-box tbody tr:last-child td{border-bottom:none}
+tr.row-total td{font-weight:600;background:var(--surface-2);border-top:2px solid var(--border) !important}
+tr.row-score td{font-weight:700;font-size:13.5px;background:var(--accent-light);color:var(--accent)}
+.diff-box{background:var(--surface);border:2px solid #FCA5A5;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);margin-bottom:0}
+.diff-box-hdr{background:var(--red-light);padding:11px 16px;border-bottom:2px solid #FCA5A5}
+.diff-box-title{font-size:13px;font-weight:700;color:var(--red)}
+.diff-box thead th{background:var(--red-light);border-bottom:1px solid #FCA5A5;cursor:default}
+
+.pros-input{width:72px;padding:5px 8px;border:1px solid var(--border);border-radius:5px;font-size:13px;font-family:'DM Mono',monospace;text-align:center;outline:none;transition:border .15s;background:var(--surface)}
+.pros-input:focus{border-color:var(--accent);background:var(--accent-light)}
+.pros-input::-webkit-inner-spin-button,.pros-input::-webkit-outer-spin-button{-webkit-appearance:none}
+
+.need-pos{color:var(--green);font-weight:600}
+.need-neg{color:var(--red);font-weight:600}
+.r1{color:#DC2626;font-weight:600}.r2{color:#EA580C;font-weight:600}.r3{color:#D97706;font-weight:600}
+.r4{color:var(--text-primary)}.r5{color:var(--green);font-weight:600}
+
+/* STATUS COMPARE CARDS */
+.status-compare-card{background:var(--surface);border:2px solid var(--border);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+.status-compare-card.is-on{border-color:var(--green);background:var(--green-light)}
+.status-compare-card.is-near{border-color:var(--yellow);background:var(--yellow-light)}
+.status-compare-card.is-risk{border-color:#FCA5A5;background:var(--red-light)}
+.scc-eyebrow{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px}
+.scc-eyebrow.on{color:var(--green)}.scc-eyebrow.near{color:var(--yellow)}.scc-eyebrow.risk{color:var(--red)}
+.scc-score{font-size:32px;font-weight:700;font-family:'DM Mono',monospace;line-height:1;margin-bottom:6px}
+.scc-score.on{color:var(--green)}.scc-score.near{color:var(--yellow)}.scc-score.risk{color:var(--red)}
+.scc-label{font-size:13px;font-weight:600;margin-bottom:4px}
+.scc-meta{font-size:12px;color:var(--text-secondary)}
+.scc-change{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.scc-change.up{background:var(--green-light);color:var(--green)}
+.scc-change.down{background:var(--red-light);color:var(--red)}
+.scc-change.same{background:var(--bg);color:var(--text-tertiary)}
+
+/* GOAL TRACKER */
+.goal-tracker{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 22px;box-shadow:var(--shadow)}
+.goal-tracker-title{font-size:13px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.goal-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border-light)}
+.goal-row:last-child{border-bottom:none}
+.goal-name{font-size:12.5px;font-weight:600;min-width:140px}
+.goal-name.on{color:var(--green)}.goal-name.near{color:var(--yellow)}.goal-name.risk{color:var(--red)}
+.goal-threshold{font-size:11.5px;color:var(--text-tertiary);min-width:80px;font-family:'DM Mono',monospace}
+.goal-bar-wrap{flex:1;height:7px;background:var(--border);border-radius:99px;overflow:hidden}
+.goal-bar-inner{height:100%;border-radius:99px;transition:width .4s}
+.goal-bar-inner.on{background:var(--green)}.goal-bar-inner.near{background:var(--yellow)}.goal-bar-inner.risk{background:var(--red)}
+.goal-need{font-size:12px;min-width:180px;text-align:right}
+.goal-need .met{color:var(--green);font-weight:600}.goal-need .not-met{color:var(--red);font-weight:600}
+
+/* IMPORT */
+.import-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:28px 20px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface-2);position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-light)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:28px;margin-bottom:8px}
+.upload-title{font-size:14px;font-weight:600;margin-bottom:3px}
+.upload-sub{font-size:12px;color:var(--text-tertiary)}
+.week-label-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+.week-label-row label{font-size:12.5px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
+.input-sm{flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;outline:none;transition:border .15s}
+.input-sm:focus{border-color:var(--accent)}
+.btn{padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:none;font-family:inherit;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#1D4ED8}
+.btn-secondary{background:var(--bg);border:1px solid var(--border);color:var(--text-secondary)}.btn-secondary:hover{border-color:var(--text-secondary);color:var(--text-primary)}
+.btn-danger{background:var(--red-light);color:var(--red);border:1px solid #FECACA}.btn-danger:hover{background:#FEE2E2}
+.btn-sm{padding:4px 10px;font-size:12px}
+.history-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+.history-item:hover{border-color:var(--accent)}
+.history-label{font-size:13px;font-weight:500}
+.history-meta{font-size:11.5px;color:var(--text-tertiary);margin-top:2px}
+.history-actions{display:flex;gap:6px}
+.section-header{font-size:12px;font-weight:600;color:var(--text-tertiary);letter-spacing:.07em;text-transform:uppercase;margin-bottom:12px}
+.instructions-box{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.instructions-box h4{font-size:12.5px;font-weight:600;margin-bottom:8px}
+.instructions-box ol{padding-left:16px}
+.instructions-box li{font-size:12.5px;color:var(--text-secondary);margin-bottom:4px;line-height:1.5}
+.instructions-box code{background:var(--border);padding:1px 5px;border-radius:4px;font-family:'DM Mono',monospace;font-size:11px}
+
+/* STATUS FILTER PILLS */
+.status-pill-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid transparent;font-family:inherit;transition:all .15s;background:var(--surface);white-space:nowrap}
+.status-pill-btn.near{border-color:#FDE68A;color:var(--yellow)}
+.status-pill-btn.near:hover{background:var(--yellow-light)}
+.status-pill-btn.near.active{background:var(--yellow-light);border-color:var(--yellow)}
+.status-pill-btn.risk{border-color:#FECACA;color:var(--red)}
+.status-pill-btn.risk:hover{background:var(--red-light)}
+.status-pill-btn.risk.active{background:var(--red-light);border-color:var(--red)}
+.pill-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.pill-dot.near{background:var(--yellow)}.pill-dot.risk{background:var(--red)}
+.pill-count{background:rgba(0,0,0,.07);border-radius:20px;padding:0 6px;font-size:11px;min-width:18px;text-align:center}
+.empty-state{text-align:center;padding:48px 24px;color:var(--text-tertiary)}
+.empty-icon{font-size:36px;margin-bottom:10px}
+.empty-title{font-size:14px;font-weight:500;color:var(--text-secondary);margin-bottom:6px}
+.empty-sub{font-size:12.5px}
+.page{display:none}.page.active{display:block}
+.period-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;background:var(--accent-mid);color:var(--accent);border-radius:5px;font-size:11.5px;font-weight:600;cursor:pointer}
+#toast{position:fixed;bottom:24px;right:24px;background:#1F2937;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;box-shadow:var(--shadow-md);opacity:0;transform:translateY(8px);transition:all .3s;z-index:9999;pointer-events:none}
+#toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:900px){.two-col,.csat-tables-grid,.import-grid{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="sidebar-logo"><div class="logo-title">CS Dashboard</div><div class="logo-sub">Performance · CSAT</div></div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Overview</div>
+    <div class="nav-item active" onclick="navigate('overview')"><span class="nav-icon">📊</span> Team Overview</div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Data</div>
+    <div class="nav-item" onclick="navigate('agents')"><span class="nav-icon">👥</span> All Agents</div>
+    <div class="nav-item" onclick="navigate('agent-detail')"><span class="nav-icon">🔍</span> Agent Detail</div>
+    <div class="nav-item" onclick="navigate('tidio')"><span class="nav-icon">💬</span> Tidio Trends</div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Admin</div>
+    <div class="nav-item" onclick="navigate('import')"><span class="nav-icon">⬆️</span> Import Data</div>
+  </div>
+  <div class="sidebar-footer">
+    <div class="period-badge"><strong id="sidebar-period">No data loaded</strong><span id="sidebar-agents-count">Import data to begin</span></div>
+  </div>
+</nav>
+
+<div class="main">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div><div class="page-title" id="topbar-title">Team Overview</div><div class="page-sub" id="topbar-sub">No data loaded yet</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="toggle-group">
+        <button class="toggle-btn active" id="toggle-weekly" onclick="setView('weekly')">Weekly</button>
+        <button class="toggle-btn" id="toggle-monthly" onclick="setView('monthly')">Monthly</button>
+      </div>
+      <div id="active-period-tag" class="period-tag" style="display:none" onclick="navigate('import')">
+        <span>📅</span><span id="period-tag-text"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="page-overview" class="page active content">
+    <div id="no-data-overview" class="empty-state">
+      <div class="empty-icon">📥</div><div class="empty-title">No data imported yet</div>
+      <div class="empty-sub">Go to <strong>Import Data</strong> to upload your ZD performance CSV from Hex and Tidio CSV files.</div>
+      <br><button class="btn btn-primary" onclick="navigate('import')">⬆️ Import Data</button>
+    </div>
+    <div id="overview-content" style="display:none">
+      <!-- OVERVIEW TOOLBAR -->
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px">
+        <button class="btn btn-secondary btn-sm" onclick="openManageModal()" style="display:flex;align-items:center;gap:6px">⚙️ Manage Agents</button>
+        <div id="overview-excluded-badge" style="display:none;font-size:12px;background:var(--yellow-light);color:var(--yellow);border:1px solid #FDE68A;padding:3px 9px;border-radius:20px;font-weight:600;cursor:pointer" onclick="openManageModal()"></div>
+      </div>
+      <!-- ZD SECTION -->
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px">Zendesk CSAT</div>
+      <div class="kpi-grid" style="margin-bottom:20px">
+        <div class="kpi-card"><div class="kpi-label">Total Agents</div><div class="kpi-value blue" id="kpi-total">—</div><div class="kpi-sub" id="kpi-period">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Team Avg ZD CSAT</div><div class="kpi-value" id="kpi-avg-zd">—</div><div class="kpi-sub">Target: 95%</div></div>
+        <div class="kpi-card"><div class="kpi-label">ZD On Target ≥95%</div><div class="kpi-value green" id="kpi-on-target">—</div><div class="kpi-sub" id="kpi-on-target-pct">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">ZD Near Target 90–94%</div><div class="kpi-value yellow" id="kpi-near">—</div><div class="kpi-sub">agents</div></div>
+        <div class="kpi-card"><div class="kpi-label">ZD At Risk &lt;90%</div><div class="kpi-value red" id="kpi-at-risk">—</div><div class="kpi-sub">agents</div></div>
+      </div>
+      <div class="two-col" style="margin-bottom:28px">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">ZD CSAT Distribution</div><div class="card-sub">Agents by score band</div></div></div>
+          <div class="chart-container" style="height:220px"><canvas id="chart-dist"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Needs Attention — ZD CSAT below 95%</div><div class="card-sub">🔴 below 90% &nbsp;·&nbsp; 🟡 90–94.9%</div></div>
+          </div>
+          <div id="zd-needs-list" style="padding:4px 0;max-height:300px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <!-- TIDIO SECTION -->
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px">Tidio CSAT</div>
+      <div class="kpi-grid" id="tidio-overview-kpis" style="margin-bottom:20px"></div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Tidio Satisfaction Breakdown</div><div class="card-sub">All weeks combined</div></div></div>
+          <div class="chart-container" style="height:220px"><canvas id="chart-tidio-overview-dist"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Tidio At-Risk — Below 90%</div><div class="card-sub">Score equivalent below 90% threshold</div></div></div>
+          <div id="tidio-risk-list" style="padding:4px 0;max-height:300px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALL AGENTS -->
+  <div id="page-agents" class="page content" style="padding:0">
+    <div id="no-data-agents" class="empty-state" style="padding:64px 24px">
+      <div class="empty-icon">👥</div><div class="empty-title">No agent data loaded</div>
+    </div>
+    <div id="agents-content" style="display:none">
+      <!-- Toolbar row -->
+      <div class="table-toolbar">
+        <div class="search-wrap"><span class="search-icon">🔍</span><input type="text" placeholder="Search agents..." id="agent-search" oninput="filterTable()"></div>
+        <div style="display:flex;align-items:center;gap:6px;margin-left:4px">
+          <button class="status-pill-btn near" id="pill-near" onclick="toggleStatusFilter('near')" title="Filter Near Target agents">
+            <span class="pill-dot near"></span>Near Target <span class="pill-count" id="pill-near-count">0</span>
+          </button>
+          <button class="status-pill-btn risk" id="pill-risk" onclick="toggleStatusFilter('risk')" title="Filter At Risk agents">
+            <span class="pill-dot risk"></span>At Risk <span class="pill-count" id="pill-risk-count">0</span>
+          </button>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="clear-filters-btn" onclick="clearAllFilters()" style="display:none">✕ Clear</button>
+        <button class="btn btn-secondary btn-sm" onclick="openManageModal()" id="manage-agents-btn">⚙️ Manage Agents</button>
+        <div id="excluded-badge" style="display:none;font-size:12px;background:var(--yellow-light);color:var(--yellow);border:1px solid #FDE68A;padding:3px 9px;border-radius:20px;font-weight:600;cursor:pointer" onclick="openManageModal()"></div>
+        <span class="table-count" id="agent-count"></span>
+      </div>
+      <!-- Column filter row -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr class="thead-sort">
+              <th onclick="sortTable('agent')">Agent <span id="sort-agent"></span></th>
+              <th onclick="sortTable('zd')" class="sorted">ZD CSAT % <span id="sort-zd">↓</span></th>
+              <th onclick="sortTable('zdvs')">vs Target <span id="sort-zdvs"></span></th>
+              <th onclick="sortTable('zdStatusOrd')">ZD Status <span id="sort-zdStatusOrd"></span></th>
+              <th onclick="sortTable('tidio')">Tidio Score <span id="sort-tidio"></span></th>
+              <th onclick="sortTable('tidioPct')">Tidio % <span id="sort-tidioPct"></span></th>
+              <th onclick="sortTable('tidioStatusOrd')">Tidio Status <span id="sort-tidioStatusOrd"></span></th>
+              <th onclick="sortTable('surveys')">Surveys <span id="sort-surveys"></span></th>
+              <th>V.Bad</th><th>Bad</th><th>Neutral</th><th>Good</th><th>V.Good</th>
+            </tr>
+          </thead>
+          <tbody id="agents-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- AGENT DETAIL -->
+  <div id="page-agent-detail" class="page content">
+    <div id="no-data-agent-detail" class="empty-state">
+      <div class="empty-icon">🔍</div><div class="empty-title">No data loaded</div>
+      <div class="empty-sub">Import ZD and/or Tidio data, then select an agent.</div>
+    </div>
+    <div id="agent-detail-content" style="display:none">
+      <div class="agent-selector-bar">
+        <div class="agent-select-wrap">
+          <select class="agent-select" id="agent-selector" onchange="renderAgentDetail()"></select>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="clearProspective()">🔄 Reset Prospective</button>
+        <span style="margin-left:auto;font-size:12px;color:var(--text-tertiary)">Edit the <strong>Prospective</strong> column to simulate upcoming surveys</span>
+      </div>
+      <div class="score-header" id="detail-score-header"></div>
+      <div class="csat-tables-grid">
+        <div class="csat-box">
+          <div class="csat-box-hdr"><div class="csat-box-title">📋 Current Chat Status</div></div>
+          <table><thead><tr><th>Rating</th><th>Score</th><th>Surveys</th><th>Points</th></tr></thead><tbody id="current-tbody"></tbody></table>
+        </div>
+        <div class="csat-box">
+          <div class="csat-box-hdr" style="display:flex;align-items:center;justify-content:space-between">
+            <div class="csat-box-title">🎯 Prospective Score</div>
+            <span style="font-size:11px;color:var(--text-tertiary)">Edit numbers →</span>
+          </div>
+          <table><thead><tr><th>Rating</th><th>Score</th><th>Surveys</th><th>Points</th></tr></thead><tbody id="prospective-tbody"></tbody></table>
+        </div>
+      </div>
+      <div class="diff-box">
+        <div class="diff-box-hdr"><div class="diff-box-title">⚡ Difference — What You Need</div></div>
+        <table><thead><tr><th>Rating</th><th>Score</th><th>Current</th><th>Prospective</th><th>Need</th></tr></thead><tbody id="diff-tbody"></tbody></table>
+      </div>
+
+      <!-- PROSPECTIVE STATUS SUMMARY -->
+      <div id="pros-status-summary" style="margin-top:16px;display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <!-- Current status card -->
+          <div class="status-compare-card" id="cur-status-card"></div>
+          <!-- Prospective status card -->
+          <div class="status-compare-card" id="pros-status-card"></div>
+        </div>
+        <!-- Goal tracker -->
+        <div id="goal-tracker-box" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIDIO TRENDS -->
+  <div id="page-tidio" class="page content">
+    <div id="no-data-tidio" class="empty-state">
+      <div class="empty-icon">💬</div><div class="empty-title">No Tidio history yet</div>
+      <div class="empty-sub">Import weekly Tidio CSV files to see trends over time.</div>
+      <br><button class="btn btn-primary" onclick="navigate('import')">⬆️ Import Tidio Data</button>
+    </div>
+    <div id="tidio-content" style="display:none">
+      <div class="kpi-grid" id="tidio-kpi-grid"></div>
+      <div class="two-col">
+        <div class="card"><div class="card-header"><div class="card-title">Team Tidio Score — Week over Week</div></div><div class="chart-container" style="height:220px"><canvas id="chart-tidio-trend"></canvas></div></div>
+        <div class="card"><div class="card-header"><div class="card-title">Satisfaction Breakdown</div><div class="card-sub">All weeks combined</div></div><div class="chart-container" style="height:220px"><canvas id="chart-tidio-dist"></canvas></div></div>
+      </div>
+      <div class="card"><div class="card-header"><div class="card-title">Agent Tidio Scores — All Weeks</div></div>
+        <div class="table-wrap"><table><thead id="tidio-thead"></thead><tbody id="tidio-tbody"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORT -->
+  <div id="page-import" class="page content">
+    <div class="import-grid">
+      <div>
+        <div class="section-header">ZD Performance Data (from Hex)</div>
+        <div class="instructions-box">
+          <h4>📋 How to export from Hex</h4>
+          <ol>
+            <li>Go to your <a href="https://app.hex.tech/122d0b88-6d5d-4970-baf8-9903b675dbd7/app/CS-Agents-Performance-0319cw9cr1Oeq7k7Bz5KP1/latest" target="_blank" style="color:var(--accent)">Hex CS Dashboard</a></li>
+            <li>Select the <strong>Monthly</strong> or <strong>Weekly</strong> tab</li>
+            <li>Click the table export icon → <code>Download as CSV</code></li>
+            <li>Upload below and label the period</li>
+          </ol>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header"><div class="card-title">Upload ZD Performance CSV</div></div>
+          <div class="card-body">
+            <div class="upload-zone" id="zd-dropzone"><input type="file" accept=".csv" id="zd-file-input" onchange="handleZDUpload(event)"><div class="upload-icon">📁</div><div class="upload-title">Drop CSV or click to browse</div><div class="upload-sub">performance_by_agent_*.csv</div></div>
+            <div class="week-label-row"><label>Period:</label><input type="text" class="input-sm" id="zd-period-label" placeholder="e.g. Mar 2026 Monthly"><select class="filter-select" id="zd-view-type"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option></select></div>
+            <div style="margin-top:12px;text-align:right"><button class="btn btn-primary" onclick="saveZDUpload()">💾 Save Import</button></div>
+          </div>
+        </div>
+        <div class="section-header" style="margin-top:20px">ZD Import History</div>
+        <div id="zd-history-list"></div>
+      </div>
+      <div>
+        <div class="section-header">Tidio Chat Data</div>
+        <div class="instructions-box">
+          <h4>📋 How to export from Tidio</h4>
+          <ol>
+            <li>Log in to Tidio → <strong>Analytics</strong> → <strong>Conversations</strong></li>
+            <li>Set your date range for the week</li>
+            <li>Click <code>Export</code> → <code>CSV</code></li>
+            <li>Upload below and label the week</li>
+          </ol>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header"><div class="card-title">Upload Tidio CSV</div></div>
+          <div class="card-body">
+            <div class="upload-zone" id="tidio-dropzone"><input type="file" accept=".csv" id="tidio-file-input" onchange="handleTidioUpload(event)"><div class="upload-icon">💬</div><div class="upload-title">Drop CSV or click to browse</div><div class="upload-sub">Tidio conversation export with Satisfaction rate</div></div>
+            <div class="week-label-row"><label>Week:</label><input type="text" class="input-sm" id="tidio-week-label" placeholder="e.g. Week 12 — Mar 22–28"></div>
+            <div style="margin-top:12px;text-align:right"><button class="btn btn-primary" onclick="saveTidioUpload()">💾 Save Import</button></div>
+          </div>
+        </div>
+        <div class="section-header" style="margin-top:20px">Tidio Import History</div>
+        <div id="tidio-history-list"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<!-- MANAGE AGENTS MODAL -->
+<div id="manage-modal-backdrop" style="display:none;position:fixed;inset:0;background:rgba(17,24,39,.4);z-index:200;backdrop-filter:blur(2px)" onclick="closeManageModal()"></div>
+<div id="manage-modal" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:520px;max-width:calc(100vw - 32px);max-height:80vh;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.18);z-index:201;display:none;flex-direction:column;overflow:hidden">
+  <div style="padding:18px 22px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+    <div>
+      <div style="font-size:15px;font-weight:700">Manage Active Agents</div>
+      <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px">Exclude terminated agents or those with inaccurate data this period</div>
+    </div>
+    <button onclick="closeManageModal()" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--text-tertiary);line-height:1;padding:4px">✕</button>
+  </div>
+  <div style="padding:12px 22px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;gap:10px;flex-shrink:0">
+    <div class="search-wrap" style="max-width:none;flex:1"><span class="search-icon">🔍</span><input type="text" id="modal-agent-search" placeholder="Search agents…" oninput="renderModalList()"></div>
+    <div id="modal-hidden-count" style="font-size:12px;color:var(--text-tertiary);white-space:nowrap"></div>
+  </div>
+  <div id="modal-agent-list" style="overflow-y:auto;flex:1;padding:8px 0"></div>
+  <div style="padding:14px 22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--surface-2)">
+    <button class="btn btn-secondary btn-sm" onclick="restoreAllAgents()">↩ Restore All</button>
+    <button class="btn btn-primary" onclick="closeManageModal()">Done</button>
+  </div>
+</div>
+
+<script>
+// ═══ STATE ═══
+let state={
+  view:'weekly',currentPage:'overview',
+  zdHistory:[],tidioHistory:[],activeZD:null,
+  pendingZD:null,pendingTidio:null,
+  sortCol:'zd',sortDir:'desc',
+  prospective:{},
+  hiddenAgents:{},  // {agentName: {reason:'terminated'|'inaccurate'|'other', note:''}}
+  statusFilter:null  // null | 'near' | 'risk'
+};
+
+const NAME_MAP={'Amber B':'Amber Bailey','Ananya S':'Ananya Senthilkumar','Andre C':'Andre Cordero','Ariashe L':'Ariashe Lowery','Asia C':'Asia Campbell','Bianca Y':'Bianca Young','Bicky P':'Bicky Purewal','Blanca B':'Blanca Berumen','Bo R':'Bo Repko','Chassidy W':'Chassidy Williams','Chisa':'Chisa Ordu','Cristie':'Cristie Avant','Damian D':'Damian Doubrava','Denia B.':'Denia Bradley','Enrico D':'Enrico Davis','Eri':'Eri Dotson','Jeremy C':'Jeremy Carrillo','Jessie G':'Jessie Gregory','Katie':'Katie','Michael C':'Michael Scott Chavez','Michael N':'Michael Nguyen','Morgan L':'Morgan Lankford','Preston P':'Preston Panetti','Ramila':'Ramila Chaulagain','Rosa':'Rosa Nuno','Sam DC':'Samantha Decastro','Sarah A':'Sarah Al-Obaidi','Sarah H':'Sarah Hajiali','Servando M.':'Servando Morales','Taylor A':'Taylor Amos','Unaisa A':'Unaisa Aslam','Zhane':'Zhane Alexander'};
+const RLABELS=['','Very Bad','Bad','Neutral','Good','Very Good'];
+const RCLS=['','r1','r2','r3','r4','r5'];
+const RKEYS=['vb','b','n','g','vg'];
+
+// ═══ PERSISTENCE ═══
+function saveState(){try{localStorage.setItem('csat_zd',JSON.stringify(state.zdHistory));localStorage.setItem('csat_tidio',JSON.stringify(state.tidioHistory));localStorage.setItem('csat_azd',state.activeZD||'');localStorage.setItem('csat_view',state.view);localStorage.setItem('csat_pros',JSON.stringify(state.prospective));localStorage.setItem('csat_hidden',JSON.stringify(state.hiddenAgents));}catch(e){}}
+function loadState(){try{const zh=localStorage.getItem('csat_zd');const th=localStorage.getItem('csat_tidio');const az=localStorage.getItem('csat_azd');const v=localStorage.getItem('csat_view');const pr=localStorage.getItem('csat_pros');const hid=localStorage.getItem('csat_hidden');if(zh)state.zdHistory=JSON.parse(zh);if(th)state.tidioHistory=JSON.parse(th);if(az)state.activeZD=az||null;if(v)state.view=v;if(pr)state.prospective=JSON.parse(pr);if(hid)state.hiddenAgents=JSON.parse(hid);}catch(e){}}
+
+// ═══ NAV ═══
+const PAGE_TITLES={overview:['Team Overview','CSAT performance summary'],agents:['All Agents','Individual agent breakdown'],'agent-detail':['Agent Detail','Score calculator · prospective · difference'],tidio:['Tidio Trends','Week-over-week satisfaction trends'],import:['Import Data','Upload ZD & Tidio CSV files']};
+function navigate(page){
+  state.currentPage=page;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelector('.nav-item[onclick*="\''+page+'\'"]')?.classList.add('active');
+  const[t,s]=PAGE_TITLES[page]||[page,''];
+  document.getElementById('topbar-title').textContent=t;
+  document.getElementById('topbar-sub').textContent=s;
+  renderPage(page);
+}
+function setView(v){state.view=v;document.getElementById('toggle-weekly').classList.toggle('active',v==='weekly');document.getElementById('toggle-monthly').classList.toggle('active',v==='monthly');saveState();renderPage(state.currentPage);}
+
+// ═══ PARSING ═══
+function parseZDCsv(text){
+  const r=Papa.parse(text,{header:true,skipEmptyLines:true});
+  if(!r.data.length)return null;
+  const aCol=Object.keys(r.data[0]).find(k=>/^agent$/i.test(k.trim()));
+  const zCol=Object.keys(r.data[0]).find(k=>/zd.?csat/i.test(k));
+  if(!aCol||!zCol)return null;
+  return r.data.filter(x=>x[aCol]&&x[zCol]).map(x=>{
+    const zd=parseFloat(x[zCol]);
+    return{agent:x[aCol].trim(),zd:zd<=1?zd*100:zd};
+  }).filter(x=>!isNaN(x.zd));
+}
+function parseTidioCsv(text){
+  const r=Papa.parse(text,{header:true,skipEmptyLines:true});
+  const rC=Object.keys(r.data[0]||{}).find(k=>/satisfaction.?rate/i.test(k));
+  const aC=Object.keys(r.data[0]||{}).find(k=>/assigned.?agent/i.test(k));
+  if(!rC||!aC)return null;
+  return r.data.filter(x=>x[rC]&&!isNaN(parseFloat(x[rC]))).map(x=>({agentRaw:x[aC]||'',rating:parseInt(x[rC])}));
+}
+
+// ═══ DATA HELPERS ═══
+function getActiveZD(){return getActiveZDEntry()?.data||null;}
+function getActiveZDEntry(){return state.zdHistory.find(e=>e.id===state.activeZD)||state.zdHistory[0]||null;}
+function buildTidioAgg(rows){
+  const map={};
+  rows.forEach(({agentRaw,rating})=>{
+    agentRaw.split(';').map(a=>a.trim()).forEach(raw=>{
+      const n=NAME_MAP[raw]||raw;
+      if(!map[n])map[n]={vb:0,b:0,n:0,g:0,vg:0};
+      if(rating===1)map[n].vb++;else if(rating===2)map[n].b++;else if(rating===3)map[n].n++;else if(rating===4)map[n].g++;else if(rating===5)map[n].vg++;
+    });
+  });
+  const out={};
+  Object.entries(map).forEach(([name,c])=>{const tot=c.vb+c.b+c.n+c.g+c.vg;out[name]={...c,total:tot,score:tot?(c.vb*1+c.b*2+c.n*3+c.g*4+c.vg*5)/tot:null};});
+  return out;
+}
+function aggregateTidioAll(){return buildTidioAgg(state.tidioHistory.flatMap(w=>w.data));}
+function tidioScore(agg){return agg?.score?agg.score/5*100:null;}
+function tidioStatus(pct){if(pct===null||pct===undefined)return'none';if(pct>=90)return'on';if(pct>=85)return'near';return'risk';}
+function zdStatus(pct){if(pct>=95)return'on';if(pct>=90)return'near';return'risk';}
+function zdBadge(pct){const s=zdStatus(pct);const m={on:['green','✓ On Target'],near:['yellow','▲ Near Target'],risk:['red','✕ At Risk']};const[c,l]=m[s];return`<span class="badge ${c}">${l}</span>`;}
+function tidioPill(pct){const s=tidioStatus(pct);const m={on:['on','✓ On Target'],near:['near','▲ Near Target'],risk:['risk','✕ At Risk'],none:['none','— No Data']};const[c,l]=m[s];return`<span class="tidio-pill ${c}">${l}</span>`;}
+function barHtml(pct,type){const cls=type==='on'?'green':type==='near'?'yellow':'red';return`<div class="bar-wrap"><div class="bar"><div class="bar-fill ${cls}" style="width:${Math.min(100,Math.max(0,pct))}%"></div></div><span class="bar-val">${pct.toFixed(1)}%</span></div>`;}
+function calcStats(c){
+  const rows=[{l:'Very Bad',s:1,cnt:c.vb||0},{l:'Bad',s:2,cnt:c.b||0},{l:'Neutral',s:3,cnt:c.n||0},{l:'Good',s:4,cnt:c.g||0},{l:'Very Good',s:5,cnt:c.vg||0}];
+  const tot=rows.reduce((a,r)=>a+r.cnt,0);
+  const pts=rows.reduce((a,r)=>a+r.cnt*r.s,0);
+  return{rows,tot,pts,avg:tot?pts/tot:0};
+}
+
+// ═══ UPLOAD HANDLERS ═══
+function handleZDUpload(e){
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();rd.onload=ev=>{const p=parseZDCsv(ev.target.result);if(!p?.length){toast('❌ Could not parse CSV');return;}state.pendingZD=p;const l=document.getElementById('zd-period-label');if(!l.value)l.value=f.name.replace('.csv','').replace(/_/g,' ');toast(`✅ Parsed ${p.length} agents — click Save Import`);};rd.readAsText(f);
+}
+function handleTidioUpload(e){
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();rd.onload=ev=>{const p=parseTidioCsv(ev.target.result);if(!p?.length){toast('❌ Could not parse Tidio CSV');return;}state.pendingTidio=p;const l=document.getElementById('tidio-week-label');if(!l.value)l.value=f.name.replace('.csv','').replace(/_/g,' ');toast(`✅ Parsed ${p.length} rated rows — click Save Import`);};rd.readAsText(f);
+}
+function saveZDUpload(){
+  if(!state.pendingZD){toast('⚠️ Upload a CSV first');return;}
+  const label=document.getElementById('zd-period-label').value.trim()||'Unlabeled';
+  const vt=document.getElementById('zd-view-type').value;
+  const id='zd_'+Date.now();
+  state.zdHistory.unshift({id,label,viewType:vt,date:new Date().toLocaleDateString(),data:state.pendingZD});
+  state.activeZD=id;state.view=vt;state.pendingZD=null;
+  document.getElementById('zd-file-input').value='';document.getElementById('zd-period-label').value='';
+  saveState();renderImportHistory();updateSidebar();updatePeriodTag();setView(vt);
+  toast(`💾 ZD saved — "${label}"`);
+}
+function saveTidioUpload(){
+  if(!state.pendingTidio){toast('⚠️ Upload a Tidio CSV first');return;}
+  const label=document.getElementById('tidio-week-label').value.trim()||'Unlabeled week';
+  const id='tidio_'+Date.now();
+  state.tidioHistory.unshift({id,label,date:new Date().toLocaleDateString(),data:state.pendingTidio});
+  state.pendingTidio=null;
+  document.getElementById('tidio-file-input').value='';document.getElementById('tidio-week-label').value='';
+  saveState();renderImportHistory();
+  toast(`💾 Tidio saved — "${label}"`);
+}
+function deleteZD(id){state.zdHistory=state.zdHistory.filter(e=>e.id!==id);if(state.activeZD===id)state.activeZD=state.zdHistory[0]?.id||null;saveState();renderImportHistory();updateSidebar();updatePeriodTag();renderPage(state.currentPage);}
+function deleteTidio(id){state.tidioHistory=state.tidioHistory.filter(e=>e.id!==id);saveState();renderImportHistory();}
+function activateZD(id){state.activeZD=id;const e=state.zdHistory.find(x=>x.id===id);if(e)state.view=e.viewType;saveState();renderImportHistory();updateSidebar();updatePeriodTag();renderPage(state.currentPage);toast('✅ Active dataset updated');}
+
+// ═══ RENDER DISPATCHER ═══
+function renderPage(p){
+  if(p==='overview')renderOverview();
+  if(p==='agents')renderAgents();
+  if(p==='agent-detail')renderAgentDetailPage();
+  if(p==='tidio')renderTidio();
+  if(p==='import')renderImportHistory();
+}
+
+// ═══ OVERVIEW ═══
+let distChart=null, tidioOverviewDistChart=null;
+function renderOverview(){
+  const data=getActiveZD();
+  document.getElementById('no-data-overview').style.display=data?'none':'';
+  document.getElementById('overview-content').style.display=data?'':'none';
+  if(!data)return;
+
+  // Sync excluded badge on overview toolbar
+  const hiddenCount=Object.keys(state.hiddenAgents).length;
+  const ovBadge=document.getElementById('overview-excluded-badge');
+  if(ovBadge){ovBadge.style.display=hiddenCount>0?'':'none';ovBadge.textContent=`${hiddenCount} excluded`;}
+
+  // Exclude hidden agents from overview stats
+  const active=data.filter(a=>!state.hiddenAgents[a.agent]);
+  const total=active.length;
+  const avgZD=total?active.reduce((s,a)=>s+a.zd,0)/total:0;
+  const onT=active.filter(a=>a.zd>=95);
+  const near=active.filter(a=>a.zd>=90&&a.zd<95);
+  const atRisk=active.filter(a=>a.zd<90);
+  const below95=active.filter(a=>a.zd<95).sort((a,b)=>a.zd-b.zd);
+
+  const tAgg=state.tidioHistory.length?aggregateTidioAll():{};
+  const tAgentsWithData=Object.entries(tAgg).filter(([name])=>!state.hiddenAgents[name]);
+  const tScores=tAgentsWithData.map(([,a])=>a.score).filter(Boolean);
+  const avgT=tScores.length?tScores.reduce((s,v)=>s+v,0)/tScores.length:null;
+  const tPctList=tAgentsWithData.map(([name,a])=>({name,pct:tidioScore(a),score:a.score,total:a.total}));
+  const tidioOnT=tPctList.filter(a=>a.pct!==null&&a.pct>=90);
+  const tidioNear=tPctList.filter(a=>a.pct!==null&&a.pct>=85&&a.pct<90);
+  const tidioRisk=tPctList.filter(a=>a.pct!==null&&a.pct<85);
+
+  const entry=getActiveZDEntry();
+  document.getElementById('kpi-total').textContent=total;
+  document.getElementById('kpi-period').textContent=entry?`${entry.label} (${entry.viewType})`:'—';
+  const zdEl=document.getElementById('kpi-avg-zd');zdEl.textContent=avgZD.toFixed(1)+'%';zdEl.className='kpi-value '+(avgZD>=95?'green':avgZD>=90?'yellow':'red');
+  document.getElementById('kpi-on-target').textContent=onT.length;
+  document.getElementById('kpi-on-target-pct').textContent=`${total?((onT.length/total)*100).toFixed(0):0}% of team`;
+  document.getElementById('kpi-near').textContent=near.length;
+  document.getElementById('kpi-at-risk').textContent=atRisk.length;
+
+  // ZD Distribution chart
+  if(distChart)distChart.destroy();
+  const bands=[{l:'100%',c:active.filter(a=>a.zd===100).length,col:'#059669'},{l:'95–99%',c:active.filter(a=>a.zd>=95&&a.zd<100).length,col:'#34D399'},{l:'90–94%',c:active.filter(a=>a.zd>=90&&a.zd<95).length,col:'#F59E0B'},{l:'85–89%',c:active.filter(a=>a.zd>=85&&a.zd<90).length,col:'#FB923C'},{l:'<85%',c:active.filter(a=>a.zd<85).length,col:'#EF4444'}];
+  distChart=new Chart(document.getElementById('chart-dist').getContext('2d'),{type:'bar',data:{labels:bands.map(b=>b.l),datasets:[{data:bands.map(b=>b.c),backgroundColor:bands.map(b=>b.col),borderRadius:5,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1},grid:{color:'#F3F4F6'}},x:{grid:{display:false}}}}});
+
+  // ZD below 95 list — red for <90, yellow for 90-94.9
+  const zdNeedsEl=document.getElementById('zd-needs-list');
+  if(!below95.length){
+    zdNeedsEl.innerHTML='<div class="empty-state" style="padding:20px"><div class="empty-sub">🎉 Everyone is at 95%+</div></div>';
+  } else {
+    zdNeedsEl.innerHTML=below95.map(a=>{
+      const isRed=a.zd<90;
+      const accentCol=isRed?'var(--red)':'var(--yellow)';
+      const flagDot=`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${accentCol};margin-right:6px;flex-shrink:0"></span>`;
+      return`<div style="display:flex;align-items:center;padding:8px 18px;border-bottom:1px solid var(--border-light);gap:6px">
+        ${flagDot}
+        <span style="font-size:13px;font-weight:500;cursor:pointer;color:var(--accent);flex:1" onclick="goToAgent('${a.agent}')">${a.agent}</span>
+        ${barHtml(a.zd,isRed?'risk':'near')}
+      </div>`;
+    }).join('');
+  }
+
+  // Tidio KPIs
+  document.getElementById('tidio-overview-kpis').innerHTML=`
+    <div class="kpi-card"><div class="kpi-label">Team Avg Tidio</div><div class="kpi-value ${avgT?(avgT/5*100>=90?'green':avgT/5*100>=85?'yellow':'red'):''}">${avgT?avgT.toFixed(2):'—'}</div><div class="kpi-sub">/ 5.00 pts</div></div>
+    <div class="kpi-card"><div class="kpi-label">Tidio On Target ≥90%</div><div class="kpi-value green">${tidioOnT.length}</div><div class="kpi-sub">${tPctList.length?((tidioOnT.length/tPctList.length)*100).toFixed(0):0}% of team</div></div>
+    <div class="kpi-card"><div class="kpi-label">Tidio Near Target 85–89%</div><div class="kpi-value yellow">${tidioNear.length}</div><div class="kpi-sub">agents</div></div>
+    <div class="kpi-card"><div class="kpi-label">Tidio At Risk &lt;85%</div><div class="kpi-value red">${tidioRisk.length}</div><div class="kpi-sub">agents</div></div>`;
+
+  // Tidio distribution donut
+  if(tidioOverviewDistChart)tidioOverviewDistChart.destroy();
+  const allRatings=state.tidioHistory.flatMap(w=>w.data);
+  const[vb,b,n,g,vg]=[1,2,3,4,5].map(r=>allRatings.filter(x=>x.rating===r).length);
+  const tidioDistCtx=document.getElementById('chart-tidio-overview-dist')?.getContext('2d');
+  if(tidioDistCtx&&allRatings.length){
+    tidioOverviewDistChart=new Chart(tidioDistCtx,{type:'doughnut',data:{labels:['Very Bad (1)','Bad (2)','Neutral (3)','Good (4)','Very Good (5)'],datasets:[{data:[vb,b,n,g,vg],backgroundColor:['#EF4444','#FB923C','#F59E0B','#34D399','#059669'],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right',labels:{font:{size:11},boxWidth:12,padding:8}}}}});
+  } else if(tidioDistCtx){
+    const ctx=tidioDistCtx.canvas;ctx.parentElement.innerHTML='<div class="empty-state" style="padding:40px"><div class="empty-sub">Import Tidio data to see breakdown</div></div>';
+  }
+
+  // Tidio at-risk list (below 90%)
+  const tidioRiskEl=document.getElementById('tidio-risk-list');
+  const tidioBelow90=[...tidioRisk,...tidioNear].sort((a,b)=>a.pct-b.pct);
+  if(!state.tidioHistory.length){
+    tidioRiskEl.innerHTML='<div class="empty-state" style="padding:20px"><div class="empty-sub">Import Tidio data to see at-risk agents</div></div>';
+  } else if(!tidioBelow90.length){
+    tidioRiskEl.innerHTML='<div class="empty-state" style="padding:20px"><div class="empty-sub">🎉 All agents above 85%!</div></div>';
+  } else {
+    tidioRiskEl.innerHTML=tidioBelow90.map(a=>{
+      const isRed=a.pct<85;
+      const accentCol=isRed?'var(--red)':'var(--yellow)';
+      const flagDot=`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${accentCol};margin-right:6px;flex-shrink:0"></span>`;
+      return`<div style="display:flex;align-items:center;padding:8px 18px;border-bottom:1px solid var(--border-light);gap:6px">
+        ${flagDot}
+        <span style="font-size:13px;font-weight:500;cursor:pointer;color:var(--accent);flex:1" onclick="goToAgent('${a.name}')">${a.name}</span>
+        <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-secondary);margin-right:8px">${a.score.toFixed(2)}/5</span>
+        ${barHtml(a.pct,isRed?'risk':'near')}
+      </div>`;
+    }).join('');
+  }
+}
+function goToAgent(name){navigate('agent-detail');const sel=document.getElementById('agent-selector');if(sel){sel.value=name;renderAgentDetail();}}
+
+// ═══ ALL AGENTS ═══
+function renderAgents(){
+  const data=getActiveZD();
+  document.getElementById('no-data-agents').style.display=data?'none':'';
+  document.getElementById('agents-content').style.display=data?'':'none';
+  if(!data)return;
+  buildAgentRows(data,state.tidioHistory.length?aggregateTidioAll():{});
+}
+let agentRows=[];
+function buildAgentRows(data,tAgg){
+  agentRows=data.map(a=>{
+    const t=tAgg[a.agent]||null;const tPct=tidioScore(t);
+    const zds=zdStatus(a.zd);const ts=tidioStatus(tPct);const statusOrd={on:1,near:2,risk:3,none:4};
+    return{agent:a.agent,zd:a.zd,zdvs:a.zd-95,tidio:t?t.score:null,tidioPct:tPct,surveys:t?t.total:0,vb:t?t.vb:0,b:t?t.b:0,n:t?t.n:0,g:t?t.g:0,vg:t?t.vg:0,status:zds,tStatus:ts,zdStatusOrd:statusOrd[zds]||4,tidioStatusOrd:statusOrd[ts]||4};
+  });
+  filterTable();
+}
+function filterTable(){
+  const q=(document.getElementById('agent-search')?.value||'').toLowerCase();
+  const sf=state.statusFilter;
+
+  const anyFilter=!!(q||sf);
+  const clearBtn=document.getElementById('clear-filters-btn');
+  if(clearBtn)clearBtn.style.display=anyFilter?'':'none';
+
+  const hiddenCount=Object.keys(state.hiddenAgents).length;
+  const badge=document.getElementById('excluded-badge');
+  if(badge){badge.style.display=hiddenCount>0?'':'none';badge.textContent=`${hiddenCount} excluded`;}
+
+  // Update pill active states and counts
+  const visibleBase=agentRows.filter(a=>!state.hiddenAgents[a.agent]);
+  const nearCount=visibleBase.filter(a=>a.status==='near'||a.tStatus==='near').length;
+  const riskCount=visibleBase.filter(a=>a.status==='risk'||a.tStatus==='risk').length;
+  const nearEl=document.getElementById('pill-near-count');const riskEl=document.getElementById('pill-risk-count');
+  if(nearEl)nearEl.textContent=nearCount;if(riskEl)riskEl.textContent=riskCount;
+  document.getElementById('pill-near')?.classList.toggle('active',sf==='near');
+  document.getElementById('pill-risk')?.classList.toggle('active',sf==='risk');
+
+  let rows=visibleBase.filter(a=>{
+    if(q&&!a.agent.toLowerCase().includes(q))return false;
+    if(sf==='near'&&a.status!=='near'&&a.tStatus!=='near')return false;
+    if(sf==='risk'&&a.status!=='risk'&&a.tStatus!=='risk')return false;
+    return true;
+  });
+
+  rows.sort((a,b)=>{let av=a[state.sortCol]??-999,bv=b[state.sortCol]??-999;if(typeof av==='string'){av=av.toLowerCase();bv=bv.toLowerCase();}return state.sortDir==='asc'?(av>bv?1:-1):(av<bv?1:-1);});
+  document.getElementById('agents-tbody').innerHTML=rows.map(a=>{
+    const vs=a.zdvs>=0?`<span style="color:var(--green)">+${a.zdvs.toFixed(1)}%</span>`:`<span style="color:var(--red)">${a.zdvs.toFixed(1)}%</span>`;
+    const tStr=a.tidio?`<span class="mono">${a.tidio.toFixed(2)}/5</span>`:'<span style="color:var(--text-tertiary)">—</span>';
+    const tPctStr=a.tidioPct!==null?`<span class="mono">${a.tidioPct.toFixed(1)}%</span>`:'<span style="color:var(--text-tertiary)">—</span>';
+    return`<tr>
+      <td style="font-weight:500;cursor:pointer;color:var(--accent)" onclick="goToAgent('${a.agent}')">${a.agent}</td>
+      <td class="mono">${a.zd.toFixed(1)}%</td><td>${vs}</td><td>${zdBadge(a.zd)}</td>
+      <td>${tStr}</td><td>${tPctStr}</td><td>${tidioPill(a.tidioPct)}</td>
+      <td class="mono">${a.surveys||'—'}</td>
+      <td class="mono" style="color:${a.vb?'var(--red)':'var(--text-tertiary)'}">${a.vb||'—'}</td>
+      <td class="mono" style="color:${a.b?'var(--red)':'var(--text-tertiary)'}">${a.b||'—'}</td>
+      <td class="mono" style="color:${a.n?'var(--yellow)':'var(--text-tertiary)'}">${a.n||'—'}</td>
+      <td class="mono">${a.g||'—'}</td><td class="mono">${a.vg||'—'}</td>
+    </tr>`;
+  }).join('');
+  const visibleCount=rows.length;
+  const totalActive=agentRows.filter(a=>!state.hiddenAgents[a.agent]).length;
+  document.getElementById('agent-count').textContent=visibleCount===totalActive?`${visibleCount} agents`:`${visibleCount} of ${totalActive} agents`;
+}
+
+function toggleStatusFilter(val){
+  state.statusFilter=state.statusFilter===val?null:val;
+  filterTable();
+}
+
+function clearAllFilters(){
+  const nameEl=document.getElementById('agent-search');
+  if(nameEl)nameEl.value='';
+  state.statusFilter=null;
+  const clearBtn=document.getElementById('clear-filters-btn');if(clearBtn)clearBtn.style.display='none';
+  filterTable();
+  toast('✕ Filter cleared');
+}
+
+// ═══ MANAGE AGENTS MODAL ═══
+function openManageModal(){
+  document.getElementById('manage-modal-backdrop').style.display='block';
+  document.getElementById('manage-modal').style.display='flex';
+  document.getElementById('modal-agent-search').value='';
+  renderModalList();
+}
+
+function closeManageModal(){
+  document.getElementById('manage-modal-backdrop').style.display='none';
+  document.getElementById('manage-modal').style.display='none';
+  renderPage(state.currentPage);
+}
+
+function renderModalList(){
+  const q=(document.getElementById('modal-agent-search')?.value||'').toLowerCase();
+  // Get all unique agent names across ZD + Tidio
+  const data=getActiveZD();
+  const tAgg=state.tidioHistory.length?aggregateTidioAll():{};
+  const allNames=[...new Set([...(data?.map(a=>a.agent)||[]),...Object.keys(tAgg)])].sort();
+  const filtered=allNames.filter(n=>!q||n.toLowerCase().includes(q));
+
+  const hiddenCount=Object.keys(state.hiddenAgents).length;
+  document.getElementById('modal-hidden-count').textContent=hiddenCount>0?`${hiddenCount} excluded`:'';
+
+  const REASONS=[{v:'terminated',l:'Terminated',icon:'🚫'},{v:'inaccurate',l:'Inaccurate data',icon:'⚠️'},{v:'leave',l:'On leave',icon:'🏖️'},{v:'other',l:'Other',icon:'📝'}];
+
+  document.getElementById('modal-agent-list').innerHTML=filtered.length
+    ? filtered.map(name=>{
+        const h=state.hiddenAgents[name];
+        const isHidden=!!h;
+        return`<div class="modal-agent-row ${isHidden?'modal-agent-excluded':''}">
+          <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
+            <div class="modal-toggle ${isHidden?'off':'on'}" onclick="toggleAgent('${name.replace(/'/g,"\\'")}')">
+              <div class="modal-toggle-knob"></div>
+            </div>
+            <div style="min-width:0">
+              <div style="font-size:13px;font-weight:500;${isHidden?'color:var(--text-tertiary);text-decoration:line-through':''}">${name}</div>
+              ${isHidden?`<div style="font-size:11px;color:var(--text-tertiary);margin-top:1px">${REASONS.find(r=>r.v===h.reason)?.icon||'📝'} ${REASONS.find(r=>r.v===h.reason)?.l||h.reason}${h.note?` — ${h.note}`:''}</div>`:''}
+            </div>
+          </div>
+          ${isHidden
+            ? `<button class="btn btn-secondary btn-sm" style="flex-shrink:0" onclick="restoreAgent('${name.replace(/'/g,"\\'")}')">↩ Restore</button>`
+            : `<select class="col-filter-select" style="width:140px;flex-shrink:0" onchange="excludeAgent('${name.replace(/'/g,"\\'")}',this.value);this.value=''" >
+                <option value="">Exclude…</option>
+                ${REASONS.map(r=>`<option value="${r.v}">${r.icon} ${r.l}</option>`).join('')}
+              </select>`
+          }
+        </div>`;
+      }).join('')
+    : '<div style="text-align:center;padding:32px;color:var(--text-tertiary);font-size:13px">No agents match your search</div>';
+}
+
+function toggleAgent(name){
+  if(state.hiddenAgents[name]){restoreAgent(name);}
+  else{excludeAgent(name,'other');}
+}
+
+function excludeAgent(name,reason){
+  state.hiddenAgents[name]={reason,note:''};
+  saveState();renderModalList();
+  toast(`🚫 ${name} excluded`);
+}
+
+function restoreAgent(name){
+  delete state.hiddenAgents[name];
+  saveState();renderModalList();
+  toast(`✓ ${name} restored`);
+}
+
+function restoreAllAgents(){
+  if(!Object.keys(state.hiddenAgents).length){toast('No excluded agents');return;}
+  const count=Object.keys(state.hiddenAgents).length;
+  state.hiddenAgents={};
+  saveState();renderModalList();
+  toast(`↩ ${count} agent(s) restored`);
+}
+function sortTable(col){
+  col===state.sortCol?state.sortDir=state.sortDir==='asc'?'desc':'asc':(state.sortCol=col,state.sortDir='asc');
+  ['agent','zd','zdvs','tidio','tidioPct','surveys','zdStatusOrd','tidioStatusOrd'].forEach(c=>{const el=document.getElementById('sort-'+c);if(el)el.textContent='';const th=document.querySelector('th[onclick*="\''+c+'\'"]');if(th)th.classList.remove('sorted');});
+  const el=document.getElementById('sort-'+col);if(el)el.textContent=state.sortDir==='asc'?' ↑':' ↓';
+  const th=document.querySelector('th[onclick*="\''+col+'\'"]');if(th)th.classList.add('sorted');
+  filterTable();
+}
+
+// ═══ AGENT DETAIL ═══
+function renderAgentDetailPage(){
+  const data=getActiveZD();const hasTidio=state.tidioHistory.length>0;
+  const has=data||hasTidio;
+  document.getElementById('no-data-agent-detail').style.display=has?'none':'';
+  document.getElementById('agent-detail-content').style.display=has?'':'none';
+  if(!has)return;
+  const tAgg=hasTidio?aggregateTidioAll():{};
+  const names=[...new Set([...(data?.map(a=>a.agent)||[]),...Object.keys(tAgg)])].sort();
+  const sel=document.getElementById('agent-selector');
+  const cur=sel.value;
+  sel.innerHTML=names.map(n=>`<option value="${n}"${n===cur?' selected':''}>${n}</option>`).join('');
+  if(!sel.value&&names.length)sel.value=names[0];
+  renderAgentDetail();
+}
+
+function renderAgentDetail(){
+  const sel=document.getElementById('agent-selector');
+  const name=sel?.value;if(!name)return;
+  const data=getActiveZD();
+  const zdEntry=data?.find(a=>a.agent===name);
+  const tAgg=state.tidioHistory.length?aggregateTidioAll():{};
+  const td=tAgg[name]||null;
+  const tPct=tidioScore(td);
+  const zdPct=zdEntry?zdEntry.zd:null;
+
+  // Score heroes
+  const zdCls=!zdPct?'':zdStatus(zdPct)==='on'?'green':zdStatus(zdPct)==='near'?'yellow':'red';
+  const tCls=tPct===null?'':tidioStatus(tPct)==='on'?'green':tidioStatus(tPct)==='near'?'yellow':'red';
+  document.getElementById('detail-score-header').innerHTML=`
+    <div class="score-hero">
+      <div class="score-hero-label">ZD CSAT Score</div>
+      <div class="score-hero-val ${zdCls}">${zdPct!==null?zdPct.toFixed(2)+'%':'—'}</div>
+      <div class="score-hero-sub">${zdPct!==null?zdBadge(zdPct)+' &nbsp; Target: 95%':'No ZD data for this agent'}</div>
+    </div>
+    <div class="score-hero">
+      <div class="score-hero-label">Tidio CSAT Score</div>
+      <div class="score-hero-val ${tCls}">${td?.score?td.score.toFixed(2)+'/5':'—'}</div>
+      <div class="score-hero-sub">${tPct!==null?tidioPill(tPct)+` &nbsp; <span style="font-size:11.5px;color:var(--text-tertiary)">${tPct.toFixed(1)}% equiv · ${td?.total||0} surveys</span>`:'No Tidio data'}</div>
+    </div>`;
+
+  const current=td?{vb:td.vb,b:td.b,n:td.n,g:td.g,vg:td.vg}:{vb:0,b:0,n:0,g:0,vg:0};
+  if(!state.prospective[name])state.prospective[name]={...current};
+  const pros=state.prospective[name];
+
+  renderCurrentTable(current);
+  renderProspectiveTable(name,pros);
+  renderDiffTable(current,pros);
+}
+
+function renderCurrentTable(c){
+  const{rows,tot,pts,avg}=calcStats(c);
+  document.getElementById('current-tbody').innerHTML=rows.map((r,i)=>`
+    <tr><td class="${RCLS[r.s]}">${r.l}</td><td class="mono">${r.s}</td><td class="mono ${RCLS[r.s]}">${r.cnt||'—'}</td><td class="mono">${r.cnt?r.cnt*r.s:0}</td></tr>`).join('')+`
+    <tr class="row-total"><td colspan="2">Total Points</td><td></td><td class="mono">${pts}</td></tr>
+    <tr class="row-total"><td colspan="2">Total Surveys</td><td class="mono">${tot}</td><td class="mono" style="font-weight:700">${avg?avg.toFixed(4):'—'}</td></tr>`;
+}
+
+function renderProspectiveTable(name,pros){
+  const{rows,tot,pts,avg}=calcStats(pros);
+  document.getElementById('prospective-tbody').innerHTML=rows.map((r,i)=>`
+    <tr>
+      <td class="${RCLS[r.s]}">${r.l}</td>
+      <td class="mono">${r.s}</td>
+      <td><input class="pros-input" type="number" min="0" value="${pros[RKEYS[i]]||''}" placeholder="0"
+        onchange="updatePros('${name}','${RKEYS[i]}',this.value)"
+        oninput="updatePros('${name}','${RKEYS[i]}',this.value)"></td>
+      <td class="mono pros-pts-${i}">${pros[RKEYS[i]]?pros[RKEYS[i]]*r.s:0}</td>
+    </tr>`).join('')+`
+    <tr class="row-total"><td colspan="2">Total Points</td><td></td><td class="mono" id="pros-pts">${pts}</td></tr>
+    <tr class="row-total"><td colspan="2">Total Surveys</td><td class="mono" id="pros-surv">${tot}</td><td class="mono" style="font-weight:700" id="pros-score">${avg?avg.toFixed(4):'—'}</td></tr>`;
+}
+
+function updatePros(name,field,val){
+  state.prospective[name]=state.prospective[name]||{};
+  state.prospective[name][field]=parseInt(val)||0;
+  saveState();
+  const pros=state.prospective[name];
+  const{rows,tot,pts,avg}=calcStats(pros);
+  // Update totals
+  const pEl=document.getElementById('pros-pts');const sEl=document.getElementById('pros-surv');const scEl=document.getElementById('pros-score');
+  if(pEl)pEl.textContent=pts;if(sEl)sEl.textContent=tot;if(scEl)scEl.textContent=avg?avg.toFixed(4):'—';
+  // Update per-row points
+  rows.forEach((r,i)=>{const cnt=pros[RKEYS[i]]||0;const el=document.querySelector(`.pros-pts-${i}`);if(el)el.textContent=cnt?cnt*r.s:0;});
+  // Re-render diff
+  const tAgg=state.tidioHistory.length?aggregateTidioAll():{};
+  const td=tAgg[name]||null;
+  const cur=td?{vb:td.vb,b:td.b,n:td.n,g:td.g,vg:td.vg}:{vb:0,b:0,n:0,g:0,vg:0};
+  renderDiffTable(cur,pros);
+}
+
+function renderDiffTable(cur,pros){
+  const cs=calcStats(cur),ps=calcStats(pros);
+  document.getElementById('diff-tbody').innerHTML=cs.rows.map((r,i)=>{
+    const cCnt=cur[RKEYS[i]]||0,pCnt=pros[RKEYS[i]]||0,need=pCnt-cCnt;
+    const needHtml=need===0?'<span style="color:var(--text-tertiary)">0</span>':need>0?`<span class="need-pos">+${need} needed</span>`:`<span class="need-neg">${need} fewer</span>`;
+    return`<tr>
+      <td class="${RCLS[r.s]}">${r.l}</td><td class="mono">${r.s}</td>
+      <td class="mono ${RCLS[r.s]}">${cCnt||'—'}</td>
+      <td class="mono" style="${pCnt!==cCnt?'font-weight:600':''}">${pCnt||'—'}</td>
+      <td>${needHtml}</td>
+    </tr>`;
+  }).join('')+`
+    <tr class="row-total"><td colspan="2">Total Surveys</td><td class="mono">${cs.tot}</td><td class="mono">${ps.tot}</td><td></td></tr>
+    <tr class="row-score"><td colspan="2" style="font-weight:700">Score</td>
+      <td class="mono">${cs.avg?cs.avg.toFixed(4):'—'}</td>
+      <td class="mono">${ps.avg?ps.avg.toFixed(4):'—'}</td>
+      <td>${ps.avg>cs.avg?`<span style="color:var(--green)">▲ +${(ps.avg-cs.avg).toFixed(4)}</span>`:ps.avg<cs.avg?`<span style="color:var(--red)">▼ ${(ps.avg-cs.avg).toFixed(4)}</span>`:'<span style="color:var(--text-tertiary)">No change</span>'}</td>
+    </tr>`;
+  renderProspectiveStatusSummary(cs,ps);
+}
+
+function renderProspectiveStatusSummary(cs,ps){
+  const summaryEl=document.getElementById('pros-status-summary');
+  if(!summaryEl)return;
+
+  // Only show if there's at least some prospective data
+  const hasCur=cs.tot>0, hasPros=ps.tot>0;
+  summaryEl.style.display=(hasCur||hasPros)?'':'none';
+
+  // Score as percentage equivalent (score/5*100)
+  const cPct=cs.avg?cs.avg/5*100:0;
+  const pPct=ps.avg?ps.avg/5*100:0;
+  const cStatus=hasCur?tidioStatus(cPct):'none';
+  const pStatus=hasPros?tidioStatus(pPct):'none';
+
+  const statusLabel={on:'✓ On Target',near:'▲ Near Target',risk:'✕ Below Target',none:'— No Data'};
+  const statusDesc={on:'Tidio CSAT meets the 90% threshold.',near:'Close — needs a small push to hit 90%.',risk:'Needs significant improvement to reach target.',none:'No survey data entered yet.'};
+
+  // Current status card
+  const curCard=document.getElementById('cur-status-card');
+  curCard.className='status-compare-card is-'+cStatus;
+  curCard.innerHTML=`
+    <div class="scc-eyebrow ${cStatus}">📋 Current Status</div>
+    <div class="scc-score ${cStatus}">${hasCur?cPct.toFixed(1)+'%':'—'}</div>
+    <div class="scc-label">${statusLabel[cStatus]}</div>
+    <div class="scc-meta">${hasCur?`Score ${cs.avg.toFixed(4)}/5 · ${cs.tot} total surveys`:statusDesc.none}</div>
+    ${hasCur?`<div class="scc-meta" style="margin-top:4px">${statusDesc[cStatus]}</div>`:''}`;
+
+  // Prospective status card
+  const prosCard=document.getElementById('pros-status-card');
+  prosCard.className='status-compare-card is-'+pStatus;
+  const deltaScore=ps.avg-cs.avg;
+  const deltaPct=pPct-cPct;
+  const changeHtml=hasPros&&hasCur?`<span class="scc-change ${deltaPct>0?'up':deltaPct<0?'down':'same'}">${deltaPct>0?'▲':'▼'} ${Math.abs(deltaPct).toFixed(1)}% vs current</span>`:'';
+  prosCard.innerHTML=`
+    <div class="scc-eyebrow ${pStatus}">🎯 Prospective Status</div>
+    <div class="scc-score ${pStatus}">${hasPros?pPct.toFixed(1)+'%':'—'}</div>
+    <div class="scc-label">${statusLabel[pStatus]}</div>
+    <div class="scc-meta">${hasPros?`Score ${ps.avg.toFixed(4)}/5 · ${ps.tot} total surveys`:statusDesc.none}</div>
+    ${changeHtml}`;
+
+  // Goal tracker — how many more Very Good surveys needed to hit each tier
+  const goalBox=document.getElementById('goal-tracker-box');
+  const goals=[
+    {name:'On Target',cls:'on',threshold:90,target:90/100*5},
+    {name:'Near Target',cls:'near',threshold:85,target:85/100*5},
+  ];
+
+  // For each goal: how many additional Very Good (score=5) surveys needed
+  // (current pts + x*5) / (current surveys + x) >= target_score
+  // x >= (target*surveys - pts) / (5 - target)
+  function surveysNeeded(curPts,curTot,targetScore){
+    if(curTot===0)return null;
+    if(curTot>0&&curPts/curTot>=targetScore)return 0;
+    const denom=5-targetScore;
+    if(denom<=0)return null;
+    return Math.ceil((targetScore*curTot-curPts)/denom);
+  }
+
+  // Use PROSPECTIVE as the baseline for goal tracking (what does the prospective state need?)
+  const basePts=ps.pts, baseTot=ps.tot;
+  const baseCurPts=cs.pts, baseCurTot=cs.tot;
+
+  goalBox.innerHTML=`<div class="goal-tracker">
+    <div class="goal-tracker-title">🏁 Goal Tracker — Additional Very Good (5★) surveys needed from prospective baseline
+      <span style="font-size:11px;color:var(--text-tertiary);font-weight:400">Based on prospective totals</span>
+    </div>
+    ${goals.map(g=>{
+      const needed=surveysNeeded(basePts,baseTot,g.target);
+      const alreadyMet=baseTot>0&&(basePts/baseTot)>=g.target;
+      const curMet=baseCurTot>0&&(baseCurPts/baseCurTot)>=g.target;
+      const pct=baseTot?Math.min(100,(basePts/baseTot)/g.target*100):0;
+      const needText=alreadyMet
+        ?`<span class="met">✓ Already met with prospective surveys</span>`
+        :needed!==null
+        ?`<span class="not-met">Need +${needed} more Very Good surveys</span>`
+        :'<span style="color:var(--text-tertiary)">Enter prospective data first</span>';
+      return`<div class="goal-row">
+        <div class="goal-name ${g.cls}">${g.name}</div>
+        <div class="goal-threshold">≥ ${g.threshold}%</div>
+        <div class="goal-bar-wrap"><div class="goal-bar-inner ${g.cls}" style="width:${pct}%"></div></div>
+        <div class="goal-need">${needText}</div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function clearProspective(){
+  const sel=document.getElementById('agent-selector');if(!sel?.value)return;
+  delete state.prospective[sel.value];saveState();renderAgentDetail();toast('🔄 Prospective reset');
+}
+
+// ═══ TIDIO TRENDS ═══
+let tidioTrendChart=null,tidioDistChart=null;
+function renderTidio(){
+  document.getElementById('no-data-tidio').style.display=state.tidioHistory.length?'none':'';
+  document.getElementById('tidio-content').style.display=state.tidioHistory.length?'':'none';
+  if(!state.tidioHistory.length)return;
+  const all=state.tidioHistory.flatMap(w=>w.data);
+  const tot=all.length;
+  const[vb,b,n,g,vg]=[1,2,3,4,5].map(r=>all.filter(x=>x.rating===r).length);
+  const avg=tot?((vb+b*2+n*3+g*4+vg*5)/tot).toFixed(2):'—';
+  document.getElementById('tidio-kpi-grid').innerHTML=`
+    <div class="kpi-card"><div class="kpi-label">Total Rated</div><div class="kpi-value blue">${tot}</div><div class="kpi-sub">${state.tidioHistory.length} week(s)</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Tidio Score</div><div class="kpi-value">${avg}</div><div class="kpi-sub">/ 5.00</div></div>
+    <div class="kpi-card"><div class="kpi-label">Negative (1–2)</div><div class="kpi-value red">${vb+b}</div><div class="kpi-sub">${tot?(((vb+b)/tot)*100).toFixed(1):0}% of rated</div></div>
+    <div class="kpi-card"><div class="kpi-label">Very Good (5)</div><div class="kpi-value green">${vg}</div><div class="kpi-sub">${tot?((vg/tot)*100).toFixed(0):0}% of rated</div></div>`;
+  const weeks=[...state.tidioHistory].reverse();
+  const weekScores=weeks.map(w=>{const a=buildTidioAgg(w.data);const sc=Object.values(a).map(x=>x.score).filter(Boolean);return sc.length?(sc.reduce((s,v)=>s+v,0)/sc.length).toFixed(2):0;});
+  if(tidioTrendChart)tidioTrendChart.destroy();
+  tidioTrendChart=new Chart(document.getElementById('chart-tidio-trend').getContext('2d'),{type:'line',data:{labels:weeks.map(w=>w.label),datasets:[{label:'Team Avg',data:weekScores,borderColor:'#2563EB',backgroundColor:'rgba(37,99,235,.08)',tension:.3,fill:true,pointBackgroundColor:'#2563EB',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:3,max:5,grid:{color:'#F3F4F6'},ticks:{callback:v=>parseFloat(v).toFixed(1)}},x:{grid:{display:false}}}}});
+  if(tidioDistChart)tidioDistChart.destroy();
+  tidioDistChart=new Chart(document.getElementById('chart-tidio-dist').getContext('2d'),{type:'doughnut',data:{labels:['Very Bad (1)','Bad (2)','Neutral (3)','Good (4)','Very Good (5)'],datasets:[{data:[vb,b,n,g,vg],backgroundColor:['#EF4444','#FB923C','#F59E0B','#34D399','#059669'],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right',labels:{font:{size:11},boxWidth:12,padding:8}}}}});
+  const allAgg=aggregateTidioAll();
+  const allAgents=[...new Set(weeks.flatMap(w=>Object.keys(buildTidioAgg(w.data))))].sort();
+  document.getElementById('tidio-thead').innerHTML=`<tr><th>Agent</th><th>All Weeks</th>${weeks.map(w=>`<th>${w.label}</th>`).join('')}</tr>`;
+  document.getElementById('tidio-tbody').innerHTML=allAgents.map(agent=>{
+    const ov=allAgg[agent];const ovStr=ov?`<span class="mono">${ov.score.toFixed(2)}/5</span> <small style="color:var(--text-tertiary)">(${ov.total})</small>`:'—';
+    const wCols=weeks.map(w=>{const wa=buildTidioAgg(w.data)[agent];if(!wa)return'<td style="color:var(--text-tertiary)">—</td>';const cls=wa.score>=4.5?'r5':wa.score>=4?'r4':wa.score>=3.5?'r3':'r1';return`<td><span class="mono ${cls}">${wa.score.toFixed(2)}</span> <small style="color:var(--text-tertiary)">(${wa.total})</small></td>`;}).join('');
+    return`<tr><td style="font-weight:500;cursor:pointer;color:var(--accent)" onclick="goToAgent('${agent}')">${agent}</td><td>${ovStr}</td>${wCols}</tr>`;
+  }).join('');
+}
+
+// ═══ IMPORT HISTORY ═══
+function renderImportHistory(){
+  document.getElementById('zd-history-list').innerHTML=state.zdHistory.length?state.zdHistory.map(e=>{const isA=e.id===state.activeZD||(!state.activeZD&&e.id===state.zdHistory[0]?.id);return`<div class="history-item" style="${isA?'border-color:var(--accent);background:var(--accent-light)':''}"><div><div class="history-label">${e.label} ${isA?'<span class="badge blue" style="font-size:10px;padding:1px 6px">Active</span>':''}</div><div class="history-meta">${e.viewType} · ${e.data.length} agents · ${e.date}</div></div><div class="history-actions">${!isA?`<button class="btn btn-secondary btn-sm" onclick="activateZD('${e.id}')">Set Active</button>`:''}<button class="btn btn-danger btn-sm" onclick="deleteZD('${e.id}')">Delete</button></div></div>`;}).join(''):'<div class="empty-state" style="padding:20px"><div class="empty-sub">No ZD imports yet</div></div>';
+  document.getElementById('tidio-history-list').innerHTML=state.tidioHistory.length?state.tidioHistory.map(e=>`<div class="history-item"><div><div class="history-label">${e.label}</div><div class="history-meta">${e.data.length} rated rows · ${e.date}</div></div><div class="history-actions"><button class="btn btn-danger btn-sm" onclick="deleteTidio('${e.id}')">Delete</button></div></div>`).join(''):'<div class="empty-state" style="padding:20px"><div class="empty-sub">No Tidio imports yet</div></div>';
+}
+
+// ═══ SIDEBAR / PERIOD TAG ═══
+function updateSidebar(){const e=getActiveZDEntry();document.getElementById('sidebar-period').textContent=e?e.label:'No data loaded';document.getElementById('sidebar-agents-count').textContent=e?`${e.data.length} agents · ${e.viewType}`:'Import data to begin';}
+function updatePeriodTag(){const e=getActiveZDEntry();const tag=document.getElementById('active-period-tag');if(e){tag.style.display='';document.getElementById('period-tag-text').textContent=e.label;}else tag.style.display='none';}
+
+// ═══ TOAST & DRAG DROP ═══
+let toastTimer;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000);}
+['zd-dropzone','tidio-dropzone'].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('drag');});el.addEventListener('dragleave',()=>el.classList.remove('drag'));el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('drag');const f=e.dataTransfer.files[0];if(!f)return;const inp=el.querySelector('input[type=file]');const dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event('change'));});});
+
+// ═══ INIT ═══
+loadState();updateSidebar();updatePeriodTag();setView(state.view);navigate('overview');
+</script>
+</body>
+</html>
